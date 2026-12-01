@@ -8,6 +8,6 @@ RUN mkdir -p backend/catalogo backend/materiales && sh gradlew -p backend :reser
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-COPY --from=build /src/backend/reservas/build/install/reservas/ ./
+COPY --chown=10001:10001 --from=build /src/backend/reservas/build/install/reservas/ ./
 USER 10001
-ENTRYPOINT ["/app/bin/reservas"]
+ENTRYPOINT ["java", "-cp", "/app/lib/*", "escuela.reservas.Application"]
