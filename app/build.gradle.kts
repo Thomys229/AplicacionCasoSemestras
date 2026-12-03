@@ -13,8 +13,8 @@ android {
         applicationId = "com.example.reservaescuela"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -37,9 +37,12 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets["main"].assets.srcDir("../backend/reservas/src/main/resources/feriados")
 }
 
 dependencies {
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("androidx.security:security-crypto:1.1.0")
     implementation("com.squareup.retrofit2:retrofit:3.0.0")
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")
     implementation(platform(libs.androidx.compose.bom))

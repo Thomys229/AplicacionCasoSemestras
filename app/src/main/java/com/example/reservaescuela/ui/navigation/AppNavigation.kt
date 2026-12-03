@@ -52,6 +52,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.reservaescuela.ui.AgendaViewModel
 import com.example.reservaescuela.ui.AppViewModel
 import com.example.reservaescuela.ui.screens.AvisosScreen
 import com.example.reservaescuela.ui.screens.BloqueosScreen
@@ -128,16 +129,16 @@ private fun titleFor(route: String): String = when (route) {
 
 // decide si mostrar las pantallas de acceso o la app con sesion iniciada
 @Composable
-fun AppNavigation(vm: AppViewModel = viewModel()) {
+fun AppNavigation(vm: AppViewModel = viewModel(), agenda: AgendaViewModel = viewModel()) {
     Crossfade(targetState = vm.currentUser != null, label = "sesion") { logged ->
-        if (logged) MainNav(vm) else AuthNav(vm)
+        if (logged) MainNav(vm, agenda) else AuthNav(vm, agenda)
     }
 }
 
 // ---------- antes de iniciar sesion ----------
 
 @Composable
-fun AuthNav(vm: AppViewModel) {
+fun AuthNav(vm: AppViewModel, agenda: AgendaViewModel) {
     val nav = rememberNavController()
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         NavHost(
@@ -151,18 +152,18 @@ fun AuthNav(vm: AppViewModel) {
             composable(Routes.WELCOME) {
                 WelcomeScreen(
                     onLogin = { nav.navigate(Routes.LOGIN) },
-                    onRegister = { nav.navigate(Routes.REGISTER) },
-                    onAgenda = { nav.navigate(Routes.AGENDA) }
+                    onRegister = { nav.navigate(Routes.REGISTER) }
                 )
             }
             composable(Routes.LOGIN) {
                 LoginScreen(
+                    agenda = agenda,
                     vm = vm,
                     onBack = { nav.popBackStack() },
                     onGoRegister = { nav.navigate(Routes.REGISTER) }
                 )
             }
-            composable(Routes.AGENDA) { AgendaScreen(volver = { nav.popBackStack() }) }
+
             composable(Routes.REGISTER) {
                 RegisterScreen(
                     vm = vm,
@@ -178,7 +179,7 @@ fun AuthNav(vm: AppViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainNav(vm: AppViewModel) {
+fun MainNav(vm: AppViewModel, agenda: AgendaViewModel) {
     val nav = rememberNavController()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -274,21 +275,21 @@ fun MainNav(vm: AppViewModel) {
                 enterTransition = { fadeIn(tween(250)) },
                 exitTransition = { fadeOut(tween(150)) }
             ) {
-                composable(Routes.HOME) { HomeScreen(vm, onNavigate = { go(it) }) }
+                composable(Routes.HOME) { HomeScreen(vm, agenda, onNavigate = { go(it) }) }
                 composable(Routes.MATERIALES) { MaterialesScreen() }
-                composable(Routes.AGENDA) { AgendaScreen(volver = { nav.popBackStack() }) }
+
                 composable(Routes.RESERVAR) {
-                    ReservarScreen(vm, show, onSent = { go(Routes.MIS_RESERVAS) })
+                    AgendaScreen(agenda, if (vm.isAdmin) "inspectoria" else "docente", "reservar")
                 }
-                composable(Routes.MIS_RESERVAS) { MisReservasScreen(vm, show) }
-                composable(Routes.SOLICITUDES) { SolicitudesScreen(vm, show) }
-                composable(Routes.BLOQUEOS) { BloqueosScreen(vm, show) }
+                composable(Routes.MIS_RESERVAS) { AgendaScreen(agenda, "docente", "lista") }
+                composable(Routes.SOLICITUDES) { AgendaScreen(agenda, "inspectoria", "admin") }
+                composable(Routes.BLOQUEOS) { AgendaScreen(agenda, "inspectoria", "eventos") }
                 composable(Routes.AVISOS) { AvisosScreen(vm) }
                 composable(Routes.INCIDENCIAS) { IncidenciasScreen(vm, show) }
                 composable(Routes.DOCUMENTOS) { DocumentosScreen(vm, show) }
                 composable(Routes.PERFIL) { PerfilScreen(vm, show) }
                 composable(Routes.LOGOUT) {
-                    LogoutScreen(onCancel = { go(Routes.HOME) }, onConfirm = { vm.logout() })
+                    LogoutScreen(onCancel = { go(Routes.HOME) }, onConfirm = { agenda.salir(); vm.logout() })
                 }
             }
         }

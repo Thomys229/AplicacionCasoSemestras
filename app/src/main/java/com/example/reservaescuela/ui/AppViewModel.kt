@@ -42,7 +42,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     val currentUser: User?
-        get() = users.firstOrNull { it.email == sessionEmail }
+        get() = when (sessionEmail) {
+            "docente" -> User("docente", "Docente", "", "Docente")
+            "inspectoria" -> User("inspectoria", "Inspectoría", "", "Inspectoría")
+            else -> users.firstOrNull { it.email == sessionEmail }
+        }
+
+    fun iniciarServicio(nombre: String) {
+        require(nombre in listOf("docente", "inspectoria"))
+        sessionEmail = nombre
+        store.saveSession(nombre)
+    }
 
     val isAdmin: Boolean
         get() = currentUser?.role == "Inspectoría"
@@ -77,6 +87,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateProfile(name: String, newPassword: String): String? {
         val me = currentUser ?: return "No hay sesión activa."
+        if (me.email in listOf("docente", "inspectoria")) return "Esta cuenta se administra en el servicio de reservas."
         val hash = if (newPassword.isBlank()) me.passwordHash else hashPassword(newPassword)
         val updated = me.copy(name = name.trim(), passwordHash = hash)
         users = users.map { if (it.email == me.email) updated else it }

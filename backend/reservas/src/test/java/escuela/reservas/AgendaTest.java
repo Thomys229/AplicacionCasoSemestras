@@ -26,9 +26,30 @@ class AgendaTest {
     @Autowired TestRestTemplate cliente;
     TestRestTemplate docente() { return cliente.withBasicAuth("docente",clave); }
     TestRestTemplate admin() { return cliente.withBasicAuth("inspectoria",clave); }
+    @Autowired Calendario calendario;
+    LocalDate habil(LocalDate desde) {
+        while (desde.getDayOfWeek().getValue()>5 || calendario.cerrado(desde)) desde=desde.plusDays(1);
+        return desde;
+    }
+    @Test void eventoBloqueaReservasHastaQueInspectoriaLoRetire() {
+        LocalDate fecha=habil(LocalDate.now(ZoneId.of("America/Santiago")).plusDays(30));
+        String ruta="/api/eventos/"+fecha;
+        var motivo=new HttpEntity<>(Map.of("motivo","Jornada docente"));
+        assertEquals(403,docente().exchange(ruta,HttpMethod.PUT,motivo,String.class).getStatusCode().value());
+        assertEquals(200,admin().exchange(ruta,HttpMethod.PUT,motivo,String.class).getStatusCode().value());
+        var s=solicitud(5); s.put("fecha",fecha.toString());
+        assertEquals(409,docente().postForEntity("/api/reservas",s,String.class).getStatusCode().value());
+        assertTrue(docente().getForObject("/api/calendario/"+fecha.getYear(),String.class).contains("Jornada docente"));
+        admin().delete(ruta);
+        assertEquals(200,admin().postForEntity("/api/reservas",s,String.class).getStatusCode().value());
+        assertEquals(409,admin().exchange(ruta,HttpMethod.PUT,motivo,String.class).getStatusCode().value());
+    }
+    @Test void feriadosIncluyenNavidad() {
+        assertTrue(calendario.cerrado(LocalDate.of(2027,12,25)));
+    }
     Map<String,Object> solicitud(int espacio) {
         return new HashMap<>(Map.of("id",UUID.randomUUID().toString(),"espacio",espacio,
-            "fecha",LocalDate.now(ZoneId.of("America/Santiago")).with(TemporalAdjusters.next(DayOfWeek.MONDAY)).toString(),
+            "fecha",habil(LocalDate.now(ZoneId.of("America/Santiago")).plusDays(1)).toString(),
             "inicio","09:00","fin","10:00","actividad","Prueba","personas",5));
     }
     ResponseEntity<String> decidir(TestRestTemplate usuario,Object id) {

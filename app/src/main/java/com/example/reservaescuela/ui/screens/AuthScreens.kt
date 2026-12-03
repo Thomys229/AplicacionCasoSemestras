@@ -42,7 +42,7 @@ import com.example.reservaescuela.ui.components.PasswordField
 
 // pantalla de bienvenida (antes de iniciar sesion)
 @Composable
-fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit, onAgenda: () -> Unit) {
+fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
 
@@ -77,9 +77,6 @@ fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit, onAgenda: () -> U
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(32.dp))
-                Button(onClick = onAgenda, modifier = Modifier.fillMaxWidth()) {
-                    Text("Agenda compartida")
-                }
                 Button(onClick = onLogin, modifier = Modifier.fillMaxWidth()) {
                     Text("Iniciar sesión")
                 }
@@ -93,7 +90,7 @@ fun WelcomeScreen(onLogin: () -> Unit, onRegister: () -> Unit, onAgenda: () -> U
 }
 
 @Composable
-fun LoginScreen(vm: AppViewModel, onBack: () -> Unit, onGoRegister: () -> Unit) {
+fun LoginScreen(vm: AppViewModel, agenda: com.example.reservaescuela.ui.AgendaViewModel, onBack: () -> Unit, onGoRegister: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var emailError by remember { mutableStateOf<String?>(null) }
@@ -104,7 +101,7 @@ fun LoginScreen(vm: AppViewModel, onBack: () -> Unit, onGoRegister: () -> Unit) 
         AppTextField(
             value = email,
             onChange = { email = it; emailError = null; formError = "" },
-            label = "Correo electrónico",
+            label = "Usuario (docente / inspectoria) o correo",
             error = emailError,
             keyboardType = KeyboardType.Email
         )
@@ -114,11 +111,17 @@ fun LoginScreen(vm: AppViewModel, onBack: () -> Unit, onGoRegister: () -> Unit) 
             label = "Contraseña",
             error = passwordError
         )
+        if (agenda.mensaje.isNotBlank()) Text(agenda.mensaje)
         if (formError.isNotBlank()) {
             Text(formError, color = MaterialTheme.colorScheme.error)
         }
         Button(
             onClick = {
+                val nombre = email.trim().lowercase()
+                if (nombre in listOf("docente", "inspectoria") && password.isNotBlank()) {
+                    agenda.conectar(nombre, password) { vm.iniciarServicio(nombre) }
+                    return@Button
+                }
                 emailError = if (Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) null else "Ingresa un correo válido"
                 passwordError = if (password.isBlank()) "Ingresa tu contraseña" else null
                 if (emailError == null && passwordError == null) {
@@ -127,7 +130,7 @@ fun LoginScreen(vm: AppViewModel, onBack: () -> Unit, onGoRegister: () -> Unit) 
             },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Ingresar")
+            Text(if (agenda.enviando) "Conectando…" else "Ingresar")
         }
         TextButton(onClick = onGoRegister) {
             Text("¿No tienes cuenta? Regístrate")

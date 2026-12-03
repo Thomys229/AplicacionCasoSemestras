@@ -30,12 +30,13 @@ import com.example.reservaescuela.ui.navigation.Routes
 
 // vista de bienvenida despues de iniciar sesion
 @Composable
-fun HomeScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
+fun HomeScreen(vm: AppViewModel, agenda: com.example.reservaescuela.ui.AgendaViewModel, onNavigate: (String) -> Unit) {
     val user = vm.currentUser ?: return
     val admin = vm.isAdmin
-    val visibleBookings = if (admin) vm.bookings else vm.bookings.filter { it.owner == user.email }
-    val pending = visibleBookings.count { it.status == "Pendiente" }
-    val accepted = visibleBookings.count { it.status in listOf("Aceptada", "Confirmada") }
+    val visibleBookings = agenda.turnos
+    val pending = visibleBookings.count { it.estado == "Pendiente" }
+    val accepted = visibleBookings.count { it.estado in listOf("Aceptada", "Confirmada") }
+    LaunchedEffect(agenda.usuario) { agenda.actualizar() }
     val myDocuments = vm.documents.count { it.owner == user.email }
 
     LazyColumn(
@@ -72,9 +73,6 @@ fun HomeScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
             OutlinedButton(onClick = { onNavigate(Routes.MATERIALES) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Materiales compartidos")
             }
-            OutlinedButton(onClick = { onNavigate(Routes.AGENDA) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Agenda compartida")
-            }
         }
         item {
             Text("Espacios de la escuela", style = MaterialTheme.typography.titleMedium)
@@ -85,7 +83,7 @@ fun HomeScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
                     Text(space.name, style = MaterialTheme.typography.titleMedium)
                     Text(space.detail)
                     Text("Capacidad: ${space.capacity} personas")
-                    Text("Reservas aceptadas: ${vm.bookings.count { it.space == space.id && it.status in listOf("Aceptada", "Confirmada") }} · Bloqueos: ${vm.blocks.count { it.space == space.id }}")
+                    Text("Reservas aceptadas: ${visibleBookings.count { it.espacio == space.id && it.estado == "Aceptada" }}")
                 }
             }
         }

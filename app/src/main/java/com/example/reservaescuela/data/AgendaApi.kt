@@ -17,8 +17,15 @@ data class TurnoNube(val id: String, val usuario: String, val espacio: Int, val 
     val inicio: String, val fin: String, val personas: Int, val actividad: String, val estado: String)
 @Keep
 data class DecisionNube(val estado: String)
+@Keep
+data class DiaCerrado(val fecha: String, val motivo: String, val tipo: String)
+@Keep
+data class Evento(val motivo: String)
 
 interface AgendaApi {
+    @GET("api/calendario/{anio}") suspend fun calendario(@Path("anio") anio: Int): List<DiaCerrado>
+    @PUT("api/eventos/{fecha}") suspend fun evento(@Path("fecha") fecha: String, @Body evento: Evento)
+    @DELETE("api/eventos/{fecha}") suspend fun quitarEvento(@Path("fecha") fecha: String)
     @GET("api/reservas") suspend fun listar(): List<TurnoNube>
     @POST("api/reservas") suspend fun crear(@Body solicitud: SolicitudNube)
     @PUT("api/reservas/{id}/decision") suspend fun decidir(@Path("id") id: String, @Body decision: DecisionNube)

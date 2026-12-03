@@ -1,6 +1,6 @@
 # Reservas Escuela Escritora Marcela Paz
 
-**Agenda compartida (1.2).** En la bienvenida o en Inicio, abre **Agenda compartida** para solicitar y aprobar reservas entre dispositivos por internet. [Configurar Render y Neon y probar ambos teléfonos](backend/reservas/README.md).
+**Reservas (1.3).** En **Iniciar sesión**, usa `docente` o `inspectoria` y la contraseña del servicio. Las solicitudes se guardan primero en el teléfono y se envían a Render al recuperar internet. [Ensayo con modo avión y Neon](backend/reservas/README.md).
 
 Aplicación Android desarrollada con **Kotlin**, **Jetpack Compose** y **Material 3** para gestionar reservas de espacios de una escuela, documentos e incidencias.
 
@@ -9,16 +9,16 @@ Aplicación Android desarrollada con **Kotlin**, **Jetpack Compose** y **Materia
 1. Abrir el repositorio en **Android Studio**.
 2. Esperar la sincronización de Gradle.
 3. Ejecutar en un emulador o teléfono con Android 8.0 (API 26) o superior.
-4. Para probar las funciones, registrar una cuenta de demostración como **Inspectoría** y otra como **Docente**.
+4. Inicia sesión con internet al menos una vez para poder solicitar reservas sin red.
 
-> Esta aplicación es un prototipo académico: los usuarios pueden seleccionar su perfil al registrarse y no existe autenticación de roles mediante un servidor. No usar este sistema para datos reales o acceso administrativo de producción.
+> El servicio usa dos cuentas de demostración compartidas por rol. Los perfiles locales siguen disponibles para documentos e incidencias.
 
 ## Funcionalidades de la versión 2
 
 - **Perfiles:** Docente, UTP, Dirección, PIE e Inspectoría. Registro, inicio de sesión y edición de perfil.
-- **Solicitudes de reservas:** formulario con grupo, asistentes, recursos y talleres. Validación de capacidad, horarios, días hábiles, anticipación y conflictos.
-- **Gestión de Inspectoría:** aceptación y rechazo justificado de solicitudes; bloqueo de espacios.
-- **Avisos:** notificaciones locales para solicitudes y decisiones de Inspectoría.
+- **Solicitudes de reservas:** calendario escolar y reloj de 24 horas. Valida capacidad, jornada, anticipación y conflictos.
+- **Inspectoría:** aprueba o rechaza solicitudes y bloquea días completos por eventos.
+- **Avisos:** consulta de avisos locales.
 - **Incidencias:** registro de problemas, gravedad, adjuntos PDF/Word, fotos de galería y fotos tomadas con la cámara.
 - **Documentos:** agregar PDF, Word, fotos de la galería y fotos tomadas con la cámara. Permite abrir y eliminar archivos.
 - **Navegación:** menú lateral, barra inferior y resumen de reservas.
@@ -31,7 +31,7 @@ Aplicación Android desarrollada con **Kotlin**, **Jetpack Compose** y **Materia
 | Almacenamiento local | `app/src/main/java/com/example/reservaescuela/data/LocalStore.kt` |
 | Estado y lógica | `app/src/main/java/com/example/reservaescuela/ui/AppViewModel.kt` |
 | Autenticación | `app/src/main/java/com/example/reservaescuela/ui/screens/AuthScreens.kt` |
-| Reservas y bloqueos | `app/src/main/java/com/example/reservaescuela/ui/screens/ReservasScreens.kt` |
+| Reservas y bloqueos | `app/src/main/java/com/example/reservaescuela/ui/screens/AgendaScreen.kt` |
 | Incidencias | `app/src/main/java/com/example/reservaescuela/ui/screens/IncidenciasScreen.kt` |
 | Avisos y perfil | `app/src/main/java/com/example/reservaescuela/ui/screens/CuentaScreens.kt` |
 | Navegación | `app/src/main/java/com/example/reservaescuela/ui/navigation/AppNavigation.kt` |
@@ -49,8 +49,8 @@ La rama `main` conserva la primera versión. La rama `mejoras-v2` agrega funcion
 
 ## Limitaciones del prototipo
 
-- Las cuentas, reservas, bloqueos, documentos e incidencias se guardan en **SharedPreferences**. El inventario de **Materiales compartidos** se guarda en el PC mediante Spring Boot. [Preparar los servicios y demostrar la persistencia](backend/README.md).
-- Las contraseñas se almacenan como hash, pero no existe un servidor de autenticación.
+- Render guarda las reservas compartidas y los eventos en Neon. Los perfiles locales, documentos e incidencias siguen en el teléfono. [Servicios de materiales](backend/README.md).
+- La sesión de reservas se guarda cifrada en el dispositivo. Los perfiles locales usan un hash.
 - Los PDF, Word y fotos elegidos guardan la URI del archivo y necesitan mantener el permiso de lectura. Las fotos tomadas con la cámara se guardan en el almacenamiento interno de la aplicación.
 - Antes de la entrega conviene comprobar la sincronización de Gradle, compilación y los flujos de registro, reservas, Inspectoría e incidencias en Android Studio.
 
