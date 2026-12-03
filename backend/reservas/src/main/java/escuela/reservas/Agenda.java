@@ -23,7 +23,7 @@ class Agenda {
     Agenda(JdbcClient db, Calendario calendario) { this.db = db; this.calendario=calendario; }
 
     @GetMapping("/health")
-    Map<String,String> salud() { return Map.of("estado", "ok", "version", "1.3"); }
+    Map<String,String> salud() { return Map.of("estado", "ok", "version", "1.3.1"); }
 
     @GetMapping("/reservas")
     List<Reserva> listar(Principal p) {
@@ -88,10 +88,12 @@ class Agenda {
         LocalDate hoy=LocalDate.now(ZoneId.of("America/Santiago"));
         if (!fecha.isAfter(hoy) || fecha.getDayOfWeek().getValue()>5) throw error("Elige un día hábil futuro.");
         if (calendario.cerrado(fecha)) throw conflicto("El colegio está cerrado por feriado o evento.");
-        LocalTime cierre=fecha.getDayOfWeek()==DayOfWeek.FRIDAY ? LocalTime.of(14,0) : LocalTime.of(15,30);
+        LocalTime cambio = LocalTime.of(15,30);
+        LocalTime cierre = fecha.getDayOfWeek()==DayOfWeek.FRIDAY ? LocalTime.of(14,0)
+            : inicio.isBefore(cambio) ? cambio : LocalTime.of(17,15);
         if (!inicio.isBefore(fin) || inicio.isBefore(LocalTime.of(8,15)) || fin.isAfter(cierre) ||
             inicio.getSecond()!=0 || fin.getSecond()!=0 || inicio.getNano()!=0 || fin.getNano()!=0)
-            throw error("El horario debe estar dentro de la jornada académica.");
+            throw error("El tramo debe quedar dentro del horario de clases o de talleres.");
     }
 
     private Problema error(String mensaje) { return new Problema(HttpStatus.BAD_REQUEST,mensaje); }

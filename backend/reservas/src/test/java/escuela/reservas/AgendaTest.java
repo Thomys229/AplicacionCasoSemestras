@@ -83,6 +83,26 @@ class AgendaTest {
         var segunda=CompletableFuture.supplyAsync(() -> decidir(admin(),b.get("id")).getStatusCode().value());
         assertEquals(Set.of(200,409),Set.of(primera.join(),segunda.join()));
     }
+    @Test void validaJornadaAlCrearYAprobar() {
+        LocalDate lunes=habil(LocalDate.now(ZoneId.of("America/Santiago")).with(TemporalAdjusters.next(DayOfWeek.MONDAY)));
+        while (lunes.getDayOfWeek()!=DayOfWeek.MONDAY) lunes=habil(lunes.with(TemporalAdjusters.next(DayOfWeek.MONDAY)));
+        LocalDate viernes=lunes.plusDays(4);
+        while (calendario.cerrado(viernes)) viernes=viernes.plusWeeks(1);
+        var s=solicitud(7);
+        s.put("fecha",lunes.toString());
+        for (String[] tramo : new String[][] {{"08:14","09:00"},{"15:29","15:31"},{"16:00","17:16"}}) {
+            s.put("inicio",tramo[0]); s.put("fin",tramo[1]);
+            assertEquals(400,docente().postForEntity("/api/reservas",s,String.class).getStatusCode().value());
+        }
+        s.put("inicio","15:30"); s.put("fin","17:15");
+        assertEquals(200,docente().postForEntity("/api/reservas",s,String.class).getStatusCode().value());
+        assertEquals(200,decidir(admin(),s.get("id")).getStatusCode().value());
+        s.put("id",UUID.randomUUID().toString()); s.put("fecha",viernes.toString());
+        assertEquals(400,docente().postForEntity("/api/reservas",s,String.class).getStatusCode().value());
+        s.put("inicio","08:15"); s.put("fin","14:00");
+        assertEquals(200,docente().postForEntity("/api/reservas",s,String.class).getStatusCode().value());
+    }
+
     @Test void validaCapacidadEnServidor() {
         var s=solicitud(1); s.put("personas",36);
         assertEquals(400,docente().postForEntity("/api/reservas",s,String.class).getStatusCode().value());

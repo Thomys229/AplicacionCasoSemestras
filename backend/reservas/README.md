@@ -29,4 +29,6 @@ Mantén las cinco variables en el panel de Render. Para la defensa usa dos cuent
 5. Para mostrar persistencia, cierra y vuelve a abrir la agenda o consulta en el editor SQL de Neon: `SELECT espacio, fecha, inicio, fin, estado FROM reserva_compartida ORDER BY fecha, inicio;`.
 6. Si ya estaba instalada una versión firmada en modo debug, usa otro dispositivo de prueba o vuelve a compilar con la misma firma para conservar los datos locales.
 
+La jornada de clases es de 08:15 a 15:30 de lunes a jueves. Los talleres de esos días se reservan de 15:30 a 17:15. El viernes solo hay clases de 08:15 a 14:00. Cada reserva debe quedar completa dentro de una franja.
+
 El servidor comprueba capacidad, fechas y jornada académica en horario de Chile. Al aprobar, bloquea la fila del espacio dentro de una transacción para impedir dos aprobaciones que se crucen. En `AgendaTest.java` hay pruebas HTTP de dos clientes, autorización y aprobaciones concurrentes. Ejecuta `.\gradlew.bat -p backend :reservas:test` desde la raíz. La prueba local usa H2 en memoria y CI ejecuta las mismas pruebas en PostgreSQL.

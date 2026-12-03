@@ -77,6 +77,7 @@ fun AgendaScreen(vm: AgendaViewModel, usuario: String, modo: String) {
 private fun NuevaSolicitud(vm: AgendaViewModel) {
     var espacio by rememberSaveable { mutableIntStateOf(1) }
     var fecha by rememberSaveable { mutableStateOf("") }
+    var taller by rememberSaveable { mutableStateOf(false) }
     var inicio by rememberSaveable { mutableStateOf("09:00") }
     var fin by rememberSaveable { mutableStateOf("10:00") }
     var actividad by rememberSaveable { mutableStateOf("") }
@@ -87,17 +88,40 @@ private fun NuevaSolicitud(vm: AgendaViewModel) {
     LaunchedEffect(dia?.year) { dia?.let { vm.cargarCalendario(it.year) } }
     val disponible = dia != null && diaDisponible(dia, hoy.plusDays(1),
         (vm.cierres[dia.year] ?: vm.diasLocales(dia.year)).map { it.fecha }.toSet())
-    val cierre = if (dia?.dayOfWeek?.value == 5) "14:00" else "15:30"
-    val horario = inicio >= "08:15" && inicio < fin && fin <= cierre
+    val viernes = dia?.dayOfWeek?.value == 5
+    val apertura = if (taller) "15:30" else "08:15"
+    val cierre = when {
+        viernes -> "14:00"
+        taller -> "17:15"
+        else -> "15:30"
+    }
+    val horario = inicio >= apertura && inicio < fin && fin <= cierre
     val capacidad = spaces.first { it.id == espacio }.capacity
     Column {
         SpaceDropdown(espacio) { espacio = it }
-        FechaEscolar(fecha, hoy.plusDays(1), vm) { fecha = it }
+        FechaEscolar(fecha, hoy.plusDays(1), vm) {
+            fecha = it
+            if (LocalDate.parse(it).dayOfWeek.value == 5 && (taller || fin > "14:00")) {
+                taller = false
+                inicio = "09:00"
+                fin = "10:00"
+            }
+        }
+        if (dia != null && !viernes) {
+            DropdownField("Jornada", listOf("Clases", "Taller"), if (taller) "Taller" else "Clases") {
+                if ((it == "Taller") != taller) {
+                    taller = it == "Taller"
+                    inicio = if (taller) "15:30" else "09:00"
+                    fin = if (taller) "16:30" else "10:00"
+                }
+            }
+        }
+        if (dia != null) Text("Horario disponible: $apertura–$cierre")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HoraEscolar("Inicio", inicio) { inicio = it }
             HoraEscolar("Fin", fin) { fin = it }
         }
-        if (!horario) Text("Elige un tramo entre 08:15 y $cierre.")
+        if (!horario) Text("Elige inicio y término dentro de la jornada.")
         AppTextField(actividad, { actividad = it.take(120) }, "Actividad", enabled = !vm.enviando)
         AppTextField(personas, { personas = it.filter(Char::isDigit).take(3) }, "Asistentes (máx. $capacidad)")
         Button(enabled = !vm.enviando && actividad.isNotBlank() && disponible && horario && (personas.toIntOrNull() ?: 0) in 1..capacidad, onClick = {
