@@ -18,10 +18,12 @@ class Agenda {
     private final JdbcClient db;
     private static final int[] CAPACIDAD = {0,35,32,45,12,40,20,30};
 
-    Agenda(JdbcClient db) { this.db = db; }
+    private final Calendario calendario;
+
+    Agenda(JdbcClient db, Calendario calendario) { this.db = db; this.calendario=calendario; }
 
     @GetMapping("/health")
-    Map<String,String> salud() { return Map.of("estado", "ok"); }
+    Map<String,String> salud() { return Map.of("estado", "ok", "version", "1.3"); }
 
     @GetMapping("/reservas")
     List<Reserva> listar(Principal p) {
@@ -72,6 +74,7 @@ class Agenda {
     }
 
     private void bloquearEspacio(int espacio) {
+        calendario.bloquearCambios();
         db.sql("SELECT id FROM espacio_agenda WHERE id=? FOR UPDATE").param(espacio).query(Integer.class).single();
     }
 
@@ -84,6 +87,7 @@ class Agenda {
     private void validarHorario(LocalDate fecha, LocalTime inicio, LocalTime fin) {
         LocalDate hoy=LocalDate.now(ZoneId.of("America/Santiago"));
         if (!fecha.isAfter(hoy) || fecha.getDayOfWeek().getValue()>5) throw error("Elige un día hábil futuro.");
+        if (calendario.cerrado(fecha)) throw conflicto("El colegio está cerrado por feriado o evento.");
         LocalTime cierre=fecha.getDayOfWeek()==DayOfWeek.FRIDAY ? LocalTime.of(14,0) : LocalTime.of(15,30);
         if (!inicio.isBefore(fin) || inicio.isBefore(LocalTime.of(8,15)) || fin.isAfter(cierre) ||
             inicio.getSecond()!=0 || fin.getSecond()!=0 || inicio.getNano()!=0 || fin.getNano()!=0)

@@ -14,3 +14,7 @@ CREATE TABLE IF NOT EXISTS reserva_compartida (
     estado VARCHAR(16) NOT NULL
 );
 CREATE INDEX IF NOT EXISTS reserva_por_fecha ON reserva_compartida(espacio, fecha);
+CREATE TABLE IF NOT EXISTS evento_escolar (
+    fecha DATE PRIMARY KEY,
+    motivo VARCHAR(120) NOT NULL
+);

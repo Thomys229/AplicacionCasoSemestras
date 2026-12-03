@@ -7,29 +7,25 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reservaescuela.data.SolicitudNube
 import com.example.reservaescuela.model.*
 import com.example.reservaescuela.ui.AgendaViewModel
 import com.example.reservaescuela.ui.components.*
 import kotlinx.coroutines.delay
 import java.util.UUID
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
-fun AgendaScreen(volver: () -> Unit, vm: AgendaViewModel = viewModel()) {
-    val prefs = LocalContext.current.getSharedPreferences("agenda_nube", 0)
-    var url by rememberSaveable { mutableStateOf(prefs.getString("url", "").orEmpty()) }
-    var usuario by rememberSaveable { mutableStateOf("docente") }
+fun AgendaScreen(vm: AgendaViewModel, usuario: String, modo: String) {
     var clave by remember { mutableStateOf("") }
     val ciclo = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(vm.usuario, ciclo) {
-        if (vm.usuario.isNotEmpty()) {
-            prefs.edit().putString("url", url.trim()).apply()
+        if (vm.usuario == usuario) {
             clave = ""
             ciclo.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) { vm.actualizar(); delay(5000) }
@@ -39,24 +35,25 @@ fun AgendaScreen(volver: () -> Unit, vm: AgendaViewModel = viewModel()) {
     LazyColumn(modifier = Modifier.fillMaxSize().systemBarsPadding(),
         contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            TextButton(onClick = volver) { Text("Volver") }
-            Text("Agenda compartida", style = MaterialTheme.typography.headlineSmall)
             if (vm.mensaje.isNotBlank()) Text(vm.mensaje, color = MaterialTheme.colorScheme.error)
             if (vm.estadoConexion.isNotBlank()) Text(vm.estadoConexion)
         }
-        if (vm.usuario.isEmpty()) {
+        if (vm.usuario != usuario) {
             item {
-                AppTextField(url, { url = it }, "URL HTTPS de Render", enabled = !vm.enviando)
-                DropdownField("Acceso", listOf("docente", "inspectoria"), usuario) { usuario = it }
-                PasswordField(clave, { clave = it }, "Contraseña del servicio")
-                Button(enabled = clave.isNotBlank() && !vm.enviando, onClick = { vm.conectar(url, usuario, clave) }) {
-                    Text(if (vm.enviando) "Conectando…" else "Entrar a la agenda")
-                }
+                Text("Conecta la cuenta de $usuario para reservar.")
+                PasswordField(clave, { clave = it }, "Contraseña")
+                Button(enabled = clave.isNotBlank() && !vm.enviando, onClick = { vm.conectar(usuario, clave) }) { Text("Ingresar") }
             }
+        } else if (modo == "eventos") {
+            item { Eventos(vm) }
         } else {
-            item { NuevaSolicitud(vm) }
+            if (modo != "lista") item { NuevaSolicitud(vm) }
+            items(vm.pendientes.filter { fila -> vm.turnos.none { it.id == fila.solicitud.id } }) { fila ->
+                Text("${fila.solicitud.actividad} · ${fila.solicitud.fecha} · " +
+                    fila.error.ifEmpty { "Guardada en este teléfono, pendiente de envío" })
+            }
             item { Text("Reservas · ${vm.usuario}", style = MaterialTheme.typography.titleMedium) }
-            if (vm.turnos.isEmpty()) item { Text("Sin reservas compartidas.") }
+            if (vm.turnos.isEmpty()) item { Text("Sin reservas recibidas en este teléfono.") }
             items(vm.turnos, key = { it.id }) { r ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
@@ -79,21 +76,52 @@ fun AgendaScreen(volver: () -> Unit, vm: AgendaViewModel = viewModel()) {
 @Composable
 private fun NuevaSolicitud(vm: AgendaViewModel) {
     var espacio by rememberSaveable { mutableIntStateOf(1) }
-    var fecha by rememberSaveable { mutableStateOf(nextBusinessDay().toString()) }
+    var fecha by rememberSaveable { mutableStateOf("") }
     var inicio by rememberSaveable { mutableStateOf("09:00") }
     var fin by rememberSaveable { mutableStateOf("10:00") }
     var actividad by rememberSaveable { mutableStateOf("") }
     var personas by rememberSaveable { mutableStateOf("1") }
     val id = rememberSaveable(espacio, fecha, inicio, fin, actividad, personas) { UUID.randomUUID().toString() }
+    val hoy = LocalDate.now(ZoneId.of("America/Santiago"))
+    val dia = fecha.takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
+    LaunchedEffect(dia?.year) { dia?.let { vm.cargarCalendario(it.year) } }
+    val disponible = dia != null && diaDisponible(dia, hoy.plusDays(1),
+        (vm.cierres[dia.year] ?: vm.diasLocales(dia.year)).map { it.fecha }.toSet())
+    val cierre = if (dia?.dayOfWeek?.value == 5) "14:00" else "15:30"
+    val horario = inicio >= "08:15" && inicio < fin && fin <= cierre
+    val capacidad = spaces.first { it.id == espacio }.capacity
     Column {
         SpaceDropdown(espacio) { espacio = it }
-        DateField(fecha, { fecha = it }) { dia, hoy -> bookingDateError(dia, hoy) == null }
-        AppTextField(inicio, { inicio = it }, "Inicio (HH:mm)")
-        AppTextField(fin, { fin = it }, "Término (HH:mm)")
+        FechaEscolar(fecha, hoy.plusDays(1), vm) { fecha = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HoraEscolar("Inicio", inicio) { inicio = it }
+            HoraEscolar("Fin", fin) { fin = it }
+        }
+        if (!horario) Text("Elige un tramo entre 08:15 y $cierre.")
         AppTextField(actividad, { actividad = it.take(120) }, "Actividad", enabled = !vm.enviando)
-        AppTextField(personas, { personas = it.filter(Char::isDigit).take(3) }, "Asistentes")
-        Button(enabled = !vm.enviando && actividad.isNotBlank() && personas.toIntOrNull() != null, onClick = {
+        AppTextField(personas, { personas = it.filter(Char::isDigit).take(3) }, "Asistentes (máx. $capacidad)")
+        Button(enabled = !vm.enviando && actividad.isNotBlank() && disponible && horario && (personas.toIntOrNull() ?: 0) in 1..capacidad, onClick = {
             vm.guardar(SolicitudNube(id, espacio, fecha, inicio, fin, personas.toInt(), actividad.trim())) { actividad = "" }
         }) { Text(if (vm.usuario == "inspectoria") "Confirmar reserva" else "Solicitar reserva") }
+    }
+}
+
+@Composable
+private fun Eventos(vm: AgendaViewModel) {
+    val hoy = LocalDate.now(ZoneId.of("America/Santiago"))
+    var fecha by rememberSaveable { mutableStateOf("") }
+    var motivo by rememberSaveable { mutableStateOf("") }
+    var anio by rememberSaveable { mutableIntStateOf(hoy.year) }
+    LaunchedEffect(anio) { vm.cargarCalendario(anio) }
+    Column {
+        Text("Bloquear un día sin clases", style = MaterialTheme.typography.titleMedium)
+        FechaEscolar(fecha, hoy, vm) { fecha = it; anio = it.take(4).toInt() }
+        AppTextField(motivo, { motivo = it.take(120) }, "Motivo del cierre")
+        Button({ vm.evento(fecha, motivo) }, enabled = !vm.enviando && fecha.isNotEmpty() && motivo.isNotBlank()) { Text("Bloquear día") }
+        DropdownField("Eventos del año", (hoy.year..2030).map { it.toString() }, anio.toString()) { anio = it.toInt() }
+        vm.cierres[anio].orEmpty().filter { it.tipo == "Evento" && it.fecha >= hoy.toString() }.forEach {
+            Text("${it.fecha} · ${it.motivo}")
+            TextButton({ vm.evento(it.fecha, null) }, enabled = !vm.enviando) { Text("Habilitar día") }
+        }
     }
 }

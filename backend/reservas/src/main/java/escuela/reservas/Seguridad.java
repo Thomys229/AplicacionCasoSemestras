@@ -23,7 +23,7 @@ class Seguridad {
         // Cliente Android sin cookies; se autentica en cada solicitud.
         return http.csrf(c -> c.disable()).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a.requestMatchers("/api/health").permitAll()
-                .requestMatchers("/api/reservas/*/decision").hasRole("ADMIN").anyRequest().authenticated())
+                .requestMatchers("/api/reservas/*/decision", "/api/eventos/**").hasRole("ADMIN").anyRequest().authenticated())
             .httpBasic(withDefaults()).build();
     }
 }
